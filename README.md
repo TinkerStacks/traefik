@@ -127,6 +127,10 @@ Certificates are stored in the `traefik-letsencrypt` volume (`/letsencrypt/acme.
 - **The socket proxy listens on `127.0.0.1:2375`** of the host. It is read-only (containers only), but any local process can query it. Firewall it accordingly on shared hosts.
 - **Never commit `.env`.** It holds your Cloudflare token and dashboard hash.
 
+## IPv6
+
+The `traefik` network is dual-stack (`TRAEFIK_NETWORK_SUBNET_V4` / `_V6`, defaults `10.100.0.0/24` and `fd00:100::/64`). Traefik itself runs on the host network, so it listens on the host's IPv4 and IPv6 addresses directly and sees real client IPs on both, which is what the per-stack `IPV6_ALLOWLIST` middlewares rely on. The subnet table is in the top-level README.
+
 ## Updates
 
 Image tags are pinned in `docker-compose.yml`. [Dependabot](.github/dependabot.yml) checks them weekly and opens a pull request for each new version. After merging one, run:
