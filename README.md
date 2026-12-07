@@ -56,6 +56,17 @@ The first certificate can take a minute or two while the DNS challenge propagate
 | `tcp50000`  | `:50000`         | Extra entrypoint for services that need port 50000. |
 | `traefik`   | `127.0.0.1:1080` | Internal API and health check (`/ping`).            |
 
+## Portainer route
+
+Traefik also routes `https://<PORTAINER_DOMAIN>` to the [Portainer](../portainer) stack on this host (`127.0.0.1:9443`; Traefik uses host networking, so it can reach it). Portainer's self-signed certificate is accepted on that loopback hop only.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PORTAINER_DOMAIN` | `portainer.<DOMAIN>` | Hostname of the route. Needs a DNS record; the wildcard certificate already covers it. |
+| `IPV4_ALLOWLIST` / `IPV6_ALLOWLIST` | `127.0.0.1/32` / `::1/128` | Source ranges allowed through Traefik, comma-separated. **The defaults lock everyone out**, so set both. |
+
+The route is defined by labels on the `traefik` service, and its service and TLS transport in the shared dynamic configuration (the `traefik-middlewares` config). It applies the `strict-path` policy too. If Portainer runs somewhere else, change the `url` there.
+
 ## Exposing a service
 
 Containers are **not** exposed by default. Opt in with labels. You don't need TLS labels, because `websecure` already applies the wildcard certificate:
@@ -85,6 +96,8 @@ Optional overrides in `.env`:
 
 | Variable                     | Default         | Description                                 |
 |------------------------------|-----------------|---------------------------------------------|
+| `PORTAINER_DOMAIN`           | `portainer.DOMAIN` | Hostname of the Portainer route.         |
+| `IPV4_ALLOWLIST` / `IPV6_ALLOWLIST` | `127.0.0.1/32` / `::1/128` | Who can reach Portainer. |
 | `TZ`                         | `Europe/Athens` | Container time zone.                        |
 | `TRAEFIK_LOG_LEVEL`          | `INFO`          | `DEBUG`, `INFO`, `WARN`, `ERROR`.           |
 | `TRAEFIK_READ_TIMEOUT`       | `600` (seconds) | `websecure` read timeout. `0` = unlimited.  |
@@ -108,6 +121,7 @@ Optional overrides in `.env`:
 - **Host networking.** Real client IPs (including IPv6) are preserved, and Traefik can reach services bound to `127.0.0.1` on the host, such as Portainer.
 - **Hardened container.** All capabilities dropped except `NET_BIND_SERVICE`, `no-new-privileges`, a tmpfs `/tmp`, and CPU, memory and PID limits.
 - **Request hardening.** Alias headers (e.g. `X_Auth_User`) are deleted, encoded special characters in paths are rejected, and strict TLS options are enforced.
+- **Portainer** at `PORTAINER_DOMAIN` (default `portainer.DOMAIN`), limited to the allowlisted source ranges.
 - **Dashboard** at `traefik.DOMAIN`, protected by basic auth. The API and ping endpoint listen only on `127.0.0.1:1080`.
 - **JSON access logs**, with rotated, compressed container logs.
 
