@@ -161,6 +161,14 @@ services:
       # Placeholder: a host-network container has no ports for the Docker provider
       # to discover, so this keeps it from erroring. The router uses api@internal.
       - "traefik.http.services.traefik.loadbalancer.server.port=1080"
+      # Portainer, which listens on 127.0.0.1:9443 on this host (service and TLS
+      # transport: see traefik-middlewares below). Portainer has its own login; the
+      # allowlist keeps the admin UI to your own networks. Defaults lock out everyone.
+      - "traefik.http.routers.portainer.rule=Host(`${PORTAINER_DOMAIN:-portainer.${DOMAIN}}`)"
+      - "traefik.http.routers.portainer.entrypoints=websecure"
+      - "traefik.http.routers.portainer.service=portainer@file"
+      - "traefik.http.routers.portainer.middlewares=portainer-ipallowlist,strict-path@file"
+      - "traefik.http.middlewares.portainer-ipallowlist.ipallowlist.sourcerange=${IPV4_ALLOWLIST:-127.0.0.1/32},${IPV6_ALLOWLIST:-::1/128}"
 
 networks:
   default:
@@ -181,6 +189,18 @@ configs:
   traefik-middlewares:
     content: |
       http:
+        services:
+          # Portainer on the host's loopback (Traefik uses host networking). The router
+          # is defined by labels on the traefik service above.
+          portainer:
+            loadBalancer:
+              servers:
+                - url: https://127.0.0.1:9443
+              serversTransport: portainer
+        serversTransports:
+          # Portainer serves a self-signed certificate on 9443, and the hop is loopback.
+          portainer:
+            insecureSkipVerify: true
         middlewares:
           # Strict path policy for routers that need no encoded characters.
           # Rejects everything the entrypoint allows (the entrypoint blocks only null and backslash).
