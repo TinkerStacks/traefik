@@ -106,8 +106,8 @@ Optional overrides in `.env`:
 | `TRAEFIK_MEMORY_LIMIT`       | `128M`          | Memory limit.                               |
 | `TRAEFIK_MEMORY_RESERVATION` | `64M`           | Memory reservation.                         |
 | `TRAEFIK_PIDS_LIMIT`         | `200`           | PID limit.                                  |
-| `TRAEFIK_NETWORK_SUBNET_V4`  | `10.100.0.0/24` | IPv4 subnet of the `traefik` network.       |
-| `TRAEFIK_NETWORK_SUBNET_V6`  | `fd00:100::/64` | IPv6 subnet of the `traefik` network.       |
+| `TRAEFIK_NETWORK_SUBNET_V4`  | `10.110.1.0/24` | IPv4 subnet of the `traefik` network.       |
+| `TRAEFIK_NETWORK_SUBNET_V6`  | `fd00:101::/64` | IPv6 subnet of the `traefik` network.       |
 
 > **Network:** The `traefik` Docker network is dual-stack (IPv4 + IPv6). Pick subnets that don't overlap your LAN or other Docker networks. Docker can't change an existing network's subnets, so after changing them (or when upgrading from an IPv4-only network), run `docker compose down` and then `docker compose up -d` to recreate it. Disconnect containers from other stacks first.
 
@@ -143,7 +143,7 @@ Certificates are stored in the `traefik-letsencrypt` volume (`/letsencrypt/acme.
 
 ## IPv6
 
-The `traefik` network is dual-stack (`TRAEFIK_NETWORK_SUBNET_V4` / `_V6`, defaults `10.100.0.0/24` and `fd00:100::/64`). Traefik itself runs on the host network, so it listens on the host's IPv4 and IPv6 addresses directly and sees real client IPs on both, which is what the per-stack `IPV6_ALLOWLIST` middlewares rely on. The subnet table is in the top-level README.
+The `traefik` network is dual-stack (`TRAEFIK_NETWORK_SUBNET_V4` / `_V6`, defaults `10.110.1.0/24` and `fd00:101::/64`). Traefik itself runs on the host network, so it listens on the host's IPv4 and IPv6 addresses directly and sees real client IPs on both, which is what the per-stack `IPV6_ALLOWLIST` middlewares rely on. The subnet table is in the top-level README.
 
 ## Updates
 
