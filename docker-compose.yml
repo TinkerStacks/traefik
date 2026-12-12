@@ -24,6 +24,9 @@ services:
       - "127.0.0.1:2375:2375"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+    configs:
+      - source: socket-proxy-haproxy
+        target: /usr/local/etc/haproxy/haproxy.cfg.template
     healthcheck:
       # /_ping goes through the proxy to the Docker daemon, so this checks both.
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2375/_ping"]
@@ -184,6 +187,96 @@ volumes:
     name: traefik-letsencrypt
 
 configs:
+  # Same as the image's HAProxy config, minus the startup warnings: explicit root/no chroot (it must read
+  # the Docker socket), no empty server-state file, and a finite timeout for the long-lived events stream.
+  socket-proxy-haproxy:
+    content: |
+      global
+          log stdout format raw daemon "$${LOG_LEVEL}"
+
+          pidfile /run/haproxy.pid
+
+          # Runs as root on purpose: it has to read the root-owned Docker socket. A chroot would hide the
+          # socket path, so it stays off (explicit, which also silences HAProxy's warnings).
+          chroot /
+          user root
+          maxconn 4000
+
+      defaults
+          mode http
+          log global
+          option httplog
+          option dontlognull
+          option http-server-close
+          option redispatch
+          retries 3
+          timeout http-request 10s
+          timeout queue 1m
+          timeout connect 10s
+          timeout client 10m
+          timeout server 10m
+          timeout http-keep-alive 10s
+          timeout check 10s
+          maxconn 3000
+
+          # Use provided example error pages
+          errorfile 400 /usr/local/etc/haproxy/errors/400.http
+          errorfile 403 /usr/local/etc/haproxy/errors/403.http
+          errorfile 408 /usr/local/etc/haproxy/errors/408.http
+          errorfile 500 /usr/local/etc/haproxy/errors/500.http
+          errorfile 502 /usr/local/etc/haproxy/errors/502.http
+          errorfile 503 /usr/local/etc/haproxy/errors/503.http
+          errorfile 504 /usr/local/etc/haproxy/errors/504.http
+
+      backend dockerbackend
+          server dockersocket $$SOCKET_PATH
+
+      backend docker-events
+          server dockersocket $$SOCKET_PATH
+          # Event streams are long-lived and can be quiet: keep them open for a day (clients reconnect).
+          timeout connect 10s
+          timeout server 24h
+
+      frontend dockerfrontend
+          bind $${BIND_CONFIG}
+          http-request deny unless METH_GET || { env(POST) -m bool }
+
+          # Podman routes that reach further than the Docker endpoint under the same variable
+          http-request deny if { path,url_dec -m reg -i ^(/v[\d\.]+)?/libpod/(secrets/.+/json|volumes/.+/(export|import)|system/(prune|check)|images/scp/) }
+
+          # Allowed endpoints
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/containers/[a-zA-Z0-9_.-]+/((stop)|(restart)|(kill)) } { env(ALLOW_RESTARTS) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/containers/[a-zA-Z0-9_.-]+/start } { env(ALLOW_START) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/containers/[a-zA-Z0-9_.-]+/stop } { env(ALLOW_STOP) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/containers/[a-zA-Z0-9_.-]+/pause } { env(ALLOW_PAUSE) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/containers/[a-zA-Z0-9_.-]+/unpause } { env(ALLOW_UNPAUSE) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/auth } { env(AUTH) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/build } { env(BUILD) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/commit } { env(COMMIT) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/configs } { env(CONFIGS) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/containers } { env(CONTAINERS) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/distribution } { env(DISTRIBUTION) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/events } { env(EVENTS) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/exec } { env(EXEC) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/grpc } { env(GRPC) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/images } { env(IMAGES) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/info } { env(INFO) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/networks } { env(NETWORKS) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/nodes } { env(NODES) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/_ping } { env(PING) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/plugins } { env(PLUGINS) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/secrets } { env(SECRETS) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/services } { env(SERVICES) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/session } { env(SESSION) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/swarm } { env(SWARM) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/system } { env(SYSTEM) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/tasks } { env(TASKS) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/version } { env(VERSION) -m bool }
+          http-request allow if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/volumes } { env(VOLUMES) -m bool }
+          http-request deny
+          default_backend dockerbackend
+
+          use_backend docker-events if { path,url_dec -m reg -i ^(/v[\d\.]+)?(/libpod)?/events }
   # Shared dynamic configuration. Changing it recreates the Traefik container
   # on the next `docker compose up -d`.
   traefik-middlewares:
