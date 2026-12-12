@@ -63,7 +63,7 @@ Traefik also routes `https://<PORTAINER_DOMAIN>` to the [Portainer](../portainer
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORTAINER_DOMAIN` | `portainer.<DOMAIN>` | Hostname of the route. Needs a DNS record; the wildcard certificate already covers it. |
-| `IPV4_ALLOWLIST` / `IPV6_ALLOWLIST` | `127.0.0.1/32` / `::1/128` | Source ranges allowed through Traefik, comma-separated. **The defaults lock everyone out**, so set both. |
+| `IPV4_ALLOWLIST` / `IPV6_ALLOWLIST` | `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1/32` / `fc00::/7,fe80::/10,::1/128` | Source ranges allowed through Traefik, comma-separated. **The defaults allow private networks only**; set both. |
 
 The route is defined by labels on the `traefik` service, and its service and TLS transport in the shared dynamic configuration (the `traefik-middlewares` config). It applies the `strict-path` policy too. If Portainer runs somewhere else, change the `url` there.
 
@@ -97,7 +97,7 @@ Optional overrides in `.env`:
 | Variable                     | Default         | Description                                 |
 |------------------------------|-----------------|---------------------------------------------|
 | `PORTAINER_DOMAIN`           | `portainer.DOMAIN` | Hostname of the Portainer route.         |
-| `IPV4_ALLOWLIST` / `IPV6_ALLOWLIST` | `127.0.0.1/32` / `::1/128` | Who can reach Portainer. |
+| `IPV4_ALLOWLIST` / `IPV6_ALLOWLIST` | `10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1/32` / `fc00::/7,fe80::/10,::1/128` | Who can reach Portainer. |
 | `TZ`                         | `Europe/Athens` | Container time zone.                        |
 | `TRAEFIK_LOG_LEVEL`          | `INFO`          | `DEBUG`, `INFO`, `WARN`, `ERROR`.           |
 | `TRAEFIK_READ_TIMEOUT`       | `600` (seconds) | `websecure` read timeout. `0` = unlimited.  |

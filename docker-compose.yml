@@ -163,12 +163,12 @@ services:
       - "traefik.http.services.traefik.loadbalancer.server.port=1080"
       # Portainer, which listens on 127.0.0.1:9443 on this host (service and TLS
       # transport: see traefik-middlewares below). Portainer has its own login; the
-      # allowlist keeps the admin UI to your own networks. Defaults lock out everyone.
+      # allowlist keeps the admin UI to your own networks. Defaults allow private networks only.
       - "traefik.http.routers.portainer.rule=Host(`${PORTAINER_DOMAIN:-portainer.${DOMAIN}}`)"
       - "traefik.http.routers.portainer.entrypoints=websecure"
       - "traefik.http.routers.portainer.service=portainer@file"
       - "traefik.http.routers.portainer.middlewares=portainer-ipallowlist,strict-path@file"
-      - "traefik.http.middlewares.portainer-ipallowlist.ipallowlist.sourcerange=${IPV4_ALLOWLIST:-127.0.0.1/32},${IPV6_ALLOWLIST:-::1/128}"
+      - "traefik.http.middlewares.portainer-ipallowlist.ipallowlist.sourcerange=${IPV4_ALLOWLIST:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.1/32},${IPV6_ALLOWLIST:-fc00::/7,fe80::/10,::1/128}"
 
 networks:
   default:
